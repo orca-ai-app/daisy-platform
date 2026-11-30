@@ -50,7 +50,7 @@ import {
 import {
   useCourseInstance,
   useUpdateCourseInstance,
-  useCourseBookingsCount,
+  useCourseChangeEmailCount,
 } from './courseDetailQueries';
 import { poundsSchema } from './money';
 import type { Visibility } from './types';
@@ -160,7 +160,7 @@ export default function EditCourse() {
 
   const { data: instance, isLoading, error } = useCourseInstance(id);
   const updateInstance = useUpdateCourseInstance();
-  const bookingsCount = useCourseBookingsCount(id);
+  const bookingsCount = useCourseChangeEmailCount(id);
 
   // Show loading skeleton while instance is fetching.
   if (isLoading) {

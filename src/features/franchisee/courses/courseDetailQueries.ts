@@ -305,6 +305,47 @@ export function useCourseBookingsCount(courseInstanceId: string | undefined) {
 }
 
 // ---------------------------------------------------------------------------
+// How many customers a date/time/venue change will email (TRI-0092)
+// ---------------------------------------------------------------------------
+
+/**
+ * Mirrors update-course-instance: one course_updated email per CONFIRMED
+ * booking, once per order. Abandoned, failed and cancelled bookings are never
+ * emailed, so they must not be counted in the save-time dialog either.
+ */
+export function countChangeEmails(
+  rows: Array<{ id: string; order_id: string | null; booking_status: string }>,
+): number {
+  const orders = new Set<string>();
+  for (const r of rows) {
+    if (r.booking_status === 'confirmed') orders.add(r.order_id ?? r.id);
+  }
+  return orders.size;
+}
+
+export function useCourseChangeEmailCount(courseInstanceId: string | undefined) {
+  return useQuery<number>({
+    enabled: !!courseInstanceId,
+    queryKey: [...franchiseeKeys.course(courseInstanceId ?? ''), 'change-email-count'] as const,
+    queryFn: async () => {
+      if (!courseInstanceId) return 0;
+      const { data, error } = await supabase
+        .from('da_bookings')
+        .select('id, order_id, booking_status')
+        .eq('course_instance_id', courseInstanceId)
+        .eq('booking_status', 'confirmed');
+      if (error) {
+        if (isTableMissing(error.code)) return 0;
+        throw error;
+      }
+      return countChangeEmails(
+        (data ?? []) as Array<{ id: string; order_id: string | null; booking_status: string }>,
+      );
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Ticket-type mutations
 // ---------------------------------------------------------------------------
 

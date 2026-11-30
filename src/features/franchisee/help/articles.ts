@@ -527,6 +527,14 @@ export const HELP_ARTICLES: HelpArticle[] = [
         ],
       },
       {
+        heading: 'When you change a class',
+        body: [
+          'If you change the date, time or address of a class and choose "Save and email", each person with a confirmed booking gets one email within about five minutes. It says the details of their class have changed, shows the new date, time and venue with their booking reference, and tells them their place is still confirmed.',
+          'Only confirmed bookings are emailed. Someone who started to book and did not finish paying, or whose booking was cancelled, does not get it. The number on the "Save and email" button is the number of emails that will go.',
+          'To check what went to a customer, open their booking and look at the "Emails" card. It lists every email for that booking, when it was sent and whether it has been opened.',
+        ],
+      },
+      {
         heading: 'Bookings you add yourself',
         body: [
           'A booking you add with "Add booking" (phone, cash, cheque or invoice) gets the reminder the day before, but no confirmation, no two-hour reminder and no follow-ups, because you have usually already spoken to them. Tell them anything they need yourself.',
