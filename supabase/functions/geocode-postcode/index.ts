@@ -151,6 +151,33 @@ Deno.serve(async (req: Request) => {
   }
 
   if (upstream.status === 404) {
+    // A postcode Royal Mail has retired (e.g. FK6 6AY, TRI-0094) is still on
+    // venues' websites and in sat-navs. postcodes.io's 404 carries its last
+    // known coordinates under `terminated`; use them rather than refuse it.
+    let notFound: any = null;
+    try {
+      notFound = await upstream.json();
+    } catch {
+      /* ignore */
+    }
+    const t = notFound?.terminated;
+    if (typeof t?.latitude === 'number' && typeof t?.longitude === 'number') {
+      const result: SuccessResponse = {
+        lat: t.latitude,
+        lng: t.longitude,
+        postcode_prefix: postcodePrefix(postcode),
+        formatted_address: typeof t.postcode === 'string' ? t.postcode : postcode,
+      };
+      if (supabaseUrl && serviceRoleKey) {
+        await logActivity(supabaseUrl, serviceRoleKey, {
+          postcode,
+          success: true,
+          postcode_prefix: result.postcode_prefix,
+          reason: 'terminated_postcode',
+        });
+      }
+      return jsonResponse(result, 200);
+    }
     if (supabaseUrl && serviceRoleKey) {
       await logActivity(supabaseUrl, serviceRoleKey, {
         postcode,
