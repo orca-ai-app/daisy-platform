@@ -96,6 +96,9 @@ export interface OwnBookingListRow {
   customer_email: string;
   course_template_name: string | null;
   course_event_date: string | null;
+  /** Class start time (HH:MM:SS) and venue, shown under the class name (December batch). */
+  course_start_time: string | null;
+  course_venue_name: string | null;
   ticket_type_name: string | null;
 }
 
@@ -278,6 +281,8 @@ export function useOwnBookings(filters: OwnBookingsFilters = {}) {
            customer:da_customers ( first_name, last_name, email ),
            course_instance:da_course_instances (
              event_date,
+             start_time,
+             venue_name,
              template:da_course_templates ( name )
            ),
            ticket_type:da_ticket_types ( name )`,
@@ -350,6 +355,8 @@ export function useOwnBookings(filters: OwnBookingsFilters = {}) {
         customer: { first_name: string; last_name: string; email: string } | null;
         course_instance: {
           event_date: string | null;
+          start_time: string | null;
+          venue_name: string | null;
           template: { name: string } | null;
         } | null;
         ticket_type: { name: string } | null;
@@ -369,6 +376,8 @@ export function useOwnBookings(filters: OwnBookingsFilters = {}) {
           customer_email: row.customer?.email ?? '',
           course_template_name: row.course_instance?.template?.name ?? null,
           course_event_date: row.course_instance?.event_date ?? null,
+          course_start_time: row.course_instance?.start_time ?? null,
+          course_venue_name: row.course_instance?.venue_name ?? null,
           ticket_type_name: row.ticket_type?.name ?? null,
         }));
 

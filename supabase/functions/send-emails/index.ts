@@ -29,6 +29,7 @@ import {
   buildServiceBlockText,
   buildBookingLinkHtml,
   buildBookingLinkText,
+  bookingReplyTo,
   buildExtrasBlockHtml,
   buildExtrasBlockText,
   renderTemplate,
@@ -638,7 +639,7 @@ Deno.serve(async (req: Request) => {
         }
         if (!tmpl) throw new Error(`no template for key ${row.template_key}`);
 
-        const replyTo = toFranchisee ? null : (b.franchisee?.email ?? null);
+        const replyTo = bookingReplyTo(toFranchisee, b.customer?.email, b.franchisee?.email);
         const result = await sendViaPostmark(
           postmarkToken,
           fromEmail,

@@ -27,6 +27,7 @@ import { Label } from '@/components/ui/label';
 import {
   useAssignTerritory,
   useFranchiseesForAssignment,
+  useTerritories,
   type TerritoryRow,
   type TerritoryStatus,
 } from './queries';
@@ -48,6 +49,14 @@ const UNASSIGNED_VALUE = '__unassigned__';
 export function AssignFranchiseeModal({ territory, open, onClose }: AssignFranchiseeModalProps) {
   const franchisees = useFranchiseesForAssignment();
   const assign = useAssignTerritory();
+  // Cached by the page already; used to count the postcodes in this territory.
+  const territories = useTerritories();
+  const areaCount =
+    territory.territory_number == null
+      ? 0
+      : (territories.data ?? []).filter((t) => t.territory_number === territory.territory_number)
+          .length;
+  const [wholeTerritory, setWholeTerritory] = useState(false);
 
   // Local form state — controlled rather than RHF since the form is two
   // fields and we want fast reset semantics on every open.
@@ -62,6 +71,7 @@ export function AssignFranchiseeModal({ territory, open, onClose }: AssignFranch
     if (open) {
       setFranchiseeValue(territory.franchisee_id ?? UNASSIGNED_VALUE);
       setStatusValue(territory.status);
+      setWholeTerritory(false);
       setErrorMessage(null);
     }
   }, [open, territory]);
@@ -73,15 +83,18 @@ export function AssignFranchiseeModal({ territory, open, onClose }: AssignFranch
     const nextFranchiseeId = franchiseeValue === UNASSIGNED_VALUE ? null : franchiseeValue;
 
     try {
-      await assign.mutateAsync({
+      const result = await assign.mutateAsync({
         territory_id: territory.id,
         franchisee_id: nextFranchiseeId,
         status: statusValue,
+        ...(wholeTerritory ? { whole_territory: true } : {}),
       });
       toast.success(
-        nextFranchiseeId
-          ? `Territory ${territory.postcode_prefix} assigned`
-          : `Territory ${territory.postcode_prefix} unassigned`,
+        wholeTerritory
+          ? `Territory ${territory.territory_number}: ${result.updated_count ?? areaCount} postcodes saved`
+          : nextFranchiseeId
+            ? `Territory ${territory.postcode_prefix} assigned`
+            : `Territory ${territory.postcode_prefix} unassigned`,
       );
       onClose();
     } catch (err) {
@@ -157,6 +170,28 @@ export function AssignFranchiseeModal({ territory, open, onClose }: AssignFranch
               ))}
             </div>
           </fieldset>
+
+          {/* Whole territory (December batch) -------------------- */}
+          {territory.territory_number != null && areaCount > 1 ? (
+            <label className="border-daisy-line flex cursor-pointer items-start gap-3 rounded-[8px] border bg-white p-3">
+              <input
+                type="checkbox"
+                checked={wholeTerritory}
+                onChange={(e) => setWholeTerritory(e.target.checked)}
+                className="mt-1"
+              />
+              <div className="flex flex-col">
+                <span className="text-daisy-ink text-sm font-semibold">
+                  Apply to the whole of Territory {territory.territory_number} ({areaCount}{' '}
+                  postcodes)
+                </span>
+                <span className="text-daisy-muted text-xs">
+                  For joiners and leavers. To release a leaver&rsquo;s area, choose 0500 Central
+                  Bookings and Vacant.
+                </span>
+              </div>
+            </label>
+          ) : null}
 
           {errorMessage ? (
             <div

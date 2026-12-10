@@ -356,7 +356,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       {
         heading: 'The bookings list',
         body: [
-          'Go to Bookings. The list shows all bookings for your courses with the customer name, course, ticket type, total, payment status, and booking status.',
+          "Go to Bookings. The list shows all bookings for your courses with the customer name, course, ticket type, total, payment status, and booking status. Under each class name you see its date and start time, and the venue, so you can tell at a glance where everyone is booked. To see everyone on one class, open the class and look under Who's booked.",
           'Use the search box to find a specific booking by reference. Use the drop-down filters to narrow by payment status, booking status, or date range.',
           'Click any row to open the full booking detail.',
         ],
@@ -564,6 +564,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
         body: [
           'A "New booking" email every time someone books one of your classes, with who, what, when and how much they paid. Bookings you add yourself send you one too.',
           "The email has a \"View this booking in the portal\" link that opens that booking, with the customer's email address and phone number. Contact details stay in the portal and are never put in the email, because emails get forwarded and kept on phones. If you're signed out, the link opens the booking once you've signed in.",
+          'To get in touch with the customer, just reply to the email: your reply goes straight to them.',
           'An order with several ticket types or shop items sends you one email, listing every ticket and item in it and the total paid.',
         ],
       },
@@ -1063,10 +1064,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       'planned',
       'roadmap',
       'november',
-      'december',
       'places',
-      'new franchisee',
-      'leaver',
       'follow up emails',
       'follow-up emails',
       'scheduled emails',
@@ -1083,33 +1081,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
       'codes on shop items',
       'promo code',
       'voucher',
-      'mobile number',
-      'phone number',
-      'customer email',
-      'booking email',
-      'venue',
-      'location',
-      'bookings page',
     ],
     sections: [
-      {
-        heading: 'Adding new franchisees and removing leavers (1 December, for HQ)',
-        body: [
-          "HQ will be able to set up a new franchisee with their postcode areas, and release a leaver's areas, straight from the HQ portal.",
-        ],
-      },
-      {
-        heading: "Customer's email and mobile in your new-booking email (1 December)",
-        body: [
-          "Your new-booking email will include the customer's email address and mobile number, and replying to it will go straight to the customer, so you don't need to open the portal to get in touch.",
-        ],
-      },
-      {
-        heading: 'Class venue and time on the Bookings list (1 December)',
-        body: [
-          "The Bookings list will show the venue and start time under each class name, so you can see at a glance where everyone is booked. To see everyone on one class, open the class and look under Who's booked.",
-        ],
-      },
       {
         heading: 'Discount codes on e-learning and shop items (1 January)',
         body: [

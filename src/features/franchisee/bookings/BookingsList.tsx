@@ -152,7 +152,13 @@ function buildColumns(): ColumnDef<OwnBookingListRow>[] {
           <span className="font-semibold">{row.original.course_template_name ?? '-'}</span>
           <span className="text-daisy-muted text-[12px]">
             {formatDate(row.original.course_event_date)}
+            {row.original.course_start_time
+              ? `, ${row.original.course_start_time.slice(0, 5)}`
+              : ''}
           </span>
+          {row.original.course_venue_name ? (
+            <span className="text-daisy-muted text-[12px]">{row.original.course_venue_name}</span>
+          ) : null}
         </span>
       ),
     },

@@ -2,8 +2,14 @@
 //
 // POST { territory_id: string,
 //        franchisee_id: string | null,
-//        status?: 'active' | 'vacant' | 'reserved' }
-//   -> updated da_territories row
+//        status?: 'active' | 'vacant' | 'reserved',
+//        whole_territory?: boolean }
+//   -> updated da_territories row (+ updated_count when whole_territory)
+//
+// whole_territory (December batch 2026): apply the change to every postcode
+// sharing this row's territory_number, for joiners and leavers. One activity
+// row records the whole move. A leaver's area is released by assigning it to
+// 0500 Central Bookings with status vacant.
 //
 // Reference: docs/PRD-technical.md §4.3 (da_territories), §4.15 (da_activities),
 // docs/M1-build-plan.md §6 Wave 3 Agent 3A.
@@ -37,6 +43,7 @@ interface RequestBody {
   territory_id?: string;
   franchisee_id?: string | null;
   status?: string;
+  whole_territory?: boolean;
 }
 
 interface ErrorResponse {
@@ -185,12 +192,17 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  if (body.whole_territory !== undefined && typeof body.whole_territory !== 'boolean') {
+    return jsonResponse({ error: 'whole_territory must be a boolean' }, 400);
+  }
+  const wholeTerritory = body.whole_territory === true;
+
   // ---------------------------------------------------------------------
   // Read current territory + before-state for the activity diff
   // ---------------------------------------------------------------------
   const before = await admin
     .from('da_territories')
-    .select('id, postcode_prefix, name, status, franchisee_id')
+    .select('id, postcode_prefix, name, status, franchisee_id, territory_number')
     .eq('id', body.territory_id)
     .maybeSingle();
 
@@ -200,6 +212,9 @@ Deno.serve(async (req: Request) => {
   }
   if (!before.data) {
     return jsonResponse({ error: 'Territory not found' }, 404);
+  }
+  if (wholeTerritory && before.data.territory_number == null) {
+    return jsonResponse({ error: 'This postcode has no territory number' }, 400);
   }
 
   // Resolve franchisee names for the activity description (before + after).
@@ -251,8 +266,61 @@ Deno.serve(async (req: Request) => {
 
   // No-op short-circuit: if neither franchisee_id nor status actually
   // change, return the row unchanged and skip the activity row.
-  if (afterFranchiseeId === before.data.franchisee_id && afterStatus === before.data.status) {
+  // (Not for a whole territory: other postcodes in it may still differ.)
+  if (
+    !wholeTerritory &&
+    afterFranchiseeId === before.data.franchisee_id &&
+    afterStatus === before.data.status
+  ) {
     return jsonResponse(before.data, 200);
+  }
+
+  if (wholeTerritory) {
+    const bulk = await admin
+      .from('da_territories')
+      .update(updatePayload)
+      .eq('territory_number', before.data.territory_number)
+      .select('id, postcode_prefix');
+    if (bulk.error) {
+      console.error('whole territory update failed', bulk.error);
+      if ((bulk.error as any).code === '23503') {
+        return jsonResponse({ error: 'franchisee_id does not exist' }, 400);
+      }
+      return jsonResponse({ error: 'Failed to update territory' }, 500);
+    }
+    const prefixes = (bulk.data ?? []).map((r: any) => r.postcode_prefix as string).sort();
+    const afterName = afterFranchiseeId ? (franchiseeNames.get(afterFranchiseeId) ?? null) : null;
+    const label = `Territory ${before.data.territory_number} (${prefixes.length} postcodes)`;
+    const bulkDescription = afterFranchiseeId
+      ? `${label} assigned to ${afterName ?? 'franchisee'}, status ${afterStatus}`
+      : `${label} unassigned, status ${afterStatus}`;
+    const bulkActivity = await admin.from('da_activities').insert({
+      actor_type: 'hq',
+      actor_id: actor.data.id,
+      entity_type: 'territory',
+      entity_id: body.territory_id,
+      action: afterFranchiseeId ? 'territory_bulk_assigned' : 'territory_bulk_unassigned',
+      metadata: {
+        territory_number: before.data.territory_number,
+        after: {
+          franchisee_id: afterFranchiseeId,
+          franchisee_name: afterName,
+          status: afterStatus,
+        },
+        postcode_prefixes: prefixes,
+        updated_count: prefixes.length,
+      },
+      description: bulkDescription,
+    });
+    if (bulkActivity.error) {
+      console.error('activity log insert failed', bulkActivity.error);
+    }
+    const row = await admin
+      .from('da_territories')
+      .select('id, postcode_prefix, name, status, franchisee_id, lat, lng, updated_at')
+      .eq('id', body.territory_id)
+      .single();
+    return jsonResponse({ ...(row.data ?? {}), updated_count: prefixes.length }, 200);
   }
 
   // ---------------------------------------------------------------------

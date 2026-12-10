@@ -136,6 +136,21 @@ export function buildExtrasBlockHtml(
   return parts.length ? `<p>${parts.join('<br/>')}</p>` : '';
 }
 
+/**
+ * Reply-To for a booking email (December batch, Chris 10 Dec 2026). The
+ * trainer's new-booking email replies to the customer, so one click reaches
+ * them; the address itself stays out of the email body (TRI-0089). Customer
+ * emails reply to the trainer.
+ */
+export function bookingReplyTo(
+  toFranchisee: boolean,
+  customerEmail: string | null | undefined,
+  franchiseeEmail: string | null | undefined,
+): string | null {
+  const email = (toFranchisee ? customerEmail : franchiseeEmail)?.trim();
+  return email ? email : null;
+}
+
 export const PORTAL_URL = 'https://app.daisyfirstaid.com';
 
 /** The franchisee's own booking page. Signed-out, the portal returns here after sign-in. */

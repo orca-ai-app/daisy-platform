@@ -32,6 +32,8 @@ export interface TerritoryRow {
   franchisee_id: string | null;
   franchisee_name: string | null;
   franchisee_number: string | null;
+  /** Territory number shared by all the postcodes in one franchise area. */
+  territory_number: number | null;
   updated_at: string | null;
 }
 
@@ -56,6 +58,7 @@ interface JoinedTerritory {
   lat: number | null;
   lng: number | null;
   franchisee_id: string | null;
+  territory_number: number | null;
   updated_at: string | null;
   franchisee: { name: string; number: string } | null;
 }
@@ -78,6 +81,7 @@ async function fetchTerritories(): Promise<TerritoryRow[]> {
        lat,
        lng,
        franchisee_id,
+       territory_number,
        updated_at,
        franchisee:da_franchisees ( name, number )`,
     )
@@ -100,6 +104,7 @@ async function fetchTerritories(): Promise<TerritoryRow[]> {
     franchisee_id: row.franchisee_id,
     franchisee_name: row.franchisee?.name ?? null,
     franchisee_number: row.franchisee?.number ?? null,
+    territory_number: row.territory_number,
     updated_at: row.updated_at,
   }));
 }
@@ -143,6 +148,8 @@ export interface AssignTerritoryArgs {
   territory_id: string;
   franchisee_id: string | null;
   status?: TerritoryStatus;
+  /** Apply to every postcode with the same territory number (December batch). */
+  whole_territory?: boolean;
 }
 
 export interface AssignTerritoryResponse {
@@ -154,6 +161,8 @@ export interface AssignTerritoryResponse {
   lng: number | null;
   franchisee_id: string | null;
   updated_at: string;
+  /** Postcodes changed, when whole_territory was set. */
+  updated_count?: number;
 }
 
 async function callAssignTerritory(args: AssignTerritoryArgs): Promise<AssignTerritoryResponse> {

@@ -201,6 +201,23 @@ async function adminCreateUser(
   return { ok: true, userId: data.id };
 }
 
+/** Finds an existing auth user by email (admin API, paged; Daisy has ~100 users). */
+async function findAuthUserIdByEmail(admin: any, email: string): Promise<string | null> {
+  const target = email.trim().toLowerCase();
+  for (let page = 1; page <= 20; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) {
+      console.error('listUsers failed', error);
+      return null;
+    }
+    const users = (data?.users ?? []) as Array<{ id: string; email?: string }>;
+    const hit = users.find((u) => (u.email ?? '').toLowerCase() === target);
+    if (hit) return hit.id;
+    if (users.length < 1000) return null;
+  }
+  return null;
+}
+
 async function adminDeleteUser(
   supabaseUrl: string,
   serviceRoleKey: string,
@@ -346,16 +363,42 @@ Deno.serve(async (req: Request) => {
   // Create auth user (admin API)
   // ---------------------------------------------------------------------
   const created = await adminCreateUser(supabaseUrl, serviceRoleKey, input.email);
-  if (!created.ok) {
-    // Translate the most common admin-API failure (existing user) into 409.
+  let newAuthUserId: string;
+  // True when we link a login that already existed: never delete it on rollback.
+  let linkedExisting = false;
+  if (created.ok) {
+    newAuthUserId = created.userId;
+  } else {
     const isDuplicate =
       /already|registered|exists|duplicate/i.test(created.error) || created.status === 422;
-    return jsonResponse(
-      { error: `Auth user creation failed: ${created.error}` },
-      isDuplicate ? 409 : 502,
-    );
+    if (!isDuplicate) {
+      return jsonResponse({ error: `Auth user creation failed: ${created.error}` }, 502);
+    }
+    // December batch (Christine 0130 case): a joiner who tried "Sign in with
+    // Google" before HQ set them up already has a login. Link it, as long as
+    // no other franchisee owns it.
+    const existingId = await findAuthUserIdByEmail(admin, input.email);
+    if (!existingId) {
+      return jsonResponse({ error: `Auth user creation failed: ${created.error}` }, 409);
+    }
+    const owner = await admin
+      .from('da_franchisees')
+      .select('id')
+      .eq('auth_user_id', existingId)
+      .maybeSingle();
+    if (owner.error) {
+      console.error('existing login owner check failed', owner.error);
+      return jsonResponse({ error: 'Failed to check the existing login' }, 500);
+    }
+    if (owner.data) {
+      return jsonResponse(
+        { error: `The login for ${input.email} already belongs to another franchisee` },
+        409,
+      );
+    }
+    newAuthUserId = existingId;
+    linkedExisting = true;
   }
-  const newAuthUserId = created.userId;
 
   // ---------------------------------------------------------------------
   // INSERT da_franchisees row
@@ -377,8 +420,9 @@ Deno.serve(async (req: Request) => {
 
   if (inserted.error || !inserted.data) {
     console.error('franchisee insert failed', inserted.error);
-    // Roll the auth user back so we don't leave an orphan.
-    await adminDeleteUser(supabaseUrl, serviceRoleKey, newAuthUserId);
+    // Roll the auth user back so we don't leave an orphan (never one we
+    // only linked: it existed before this call).
+    if (!linkedExisting) await adminDeleteUser(supabaseUrl, serviceRoleKey, newAuthUserId);
     // 23505 = unique_violation (race with another HQ create call).
     if ((inserted.error as any)?.code === '23505') {
       return jsonResponse({ error: 'Franchisee number or email already in use' }, 409);
@@ -429,6 +473,7 @@ Deno.serve(async (req: Request) => {
       fee_tier: input.fee_tier,
       billing_date: input.billing_date,
       is_hq: input.is_hq,
+      linked_existing_login: linkedExisting,
     },
     description,
   });
