@@ -170,6 +170,107 @@ function pickBestPlace(places: any[], query: string): any | null {
   return scored[0].place;
 }
 
+// postcodes.io /places has towns, not counties, so "Cheshire" finds nothing.
+// Only consulted when a place search has already come back empty, so a county
+// name that is also a town ("Durham") still searches as the town.
+const UK_COUNTIES = new Set([
+  'bedfordshire',
+  'berkshire',
+  'buckinghamshire',
+  'cambridgeshire',
+  'cheshire',
+  'cornwall',
+  'cumbria',
+  'derbyshire',
+  'devon',
+  'dorset',
+  'county durham',
+  'east sussex',
+  'essex',
+  'gloucestershire',
+  'greater london',
+  'greater manchester',
+  'hampshire',
+  'herefordshire',
+  'hertfordshire',
+  'isle of wight',
+  'kent',
+  'lancashire',
+  'leicestershire',
+  'lincolnshire',
+  'merseyside',
+  'norfolk',
+  'north yorkshire',
+  'northamptonshire',
+  'northumberland',
+  'nottinghamshire',
+  'oxfordshire',
+  'rutland',
+  'shropshire',
+  'somerset',
+  'south yorkshire',
+  'staffordshire',
+  'suffolk',
+  'surrey',
+  'tyne and wear',
+  'warwickshire',
+  'west midlands',
+  'west sussex',
+  'west yorkshire',
+  'east yorkshire',
+  'east riding of yorkshire',
+  'wiltshire',
+  'worcestershire',
+  'yorkshire',
+  'middlesex',
+  'avon',
+  'cleveland',
+  'humberside',
+  'anglesey',
+  'gwynedd',
+  'conwy',
+  'denbighshire',
+  'flintshire',
+  'powys',
+  'ceredigion',
+  'pembrokeshire',
+  'carmarthenshire',
+  'glamorgan',
+  'south glamorgan',
+  'west glamorgan',
+  'mid glamorgan',
+  'monmouthshire',
+  'gwent',
+  'dyfed',
+  'clwyd',
+  'aberdeenshire',
+  'angus',
+  'argyll',
+  'ayrshire',
+  'fife',
+  'lanarkshire',
+  'lothian',
+  'highland',
+  'perthshire',
+  'dumfries and galloway',
+  'scottish borders',
+  'antrim',
+  'armagh',
+  'down',
+  'fermanagh',
+  'londonderry',
+  'tyrone',
+]);
+
+function isCountyName(term: string): boolean {
+  const t = term
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .replace(/^county /, '');
+  return UK_COUNTIES.has(t) || UK_COUNTIES.has(`county ${t}`);
+}
+
 // Today's date in Europe/London ('YYYY-MM-DD') — a 23:30 UTC submission in BST
 // is already "tomorrow" in London.
 function londonToday(): string {
@@ -555,7 +656,11 @@ Deno.serve(async (req: Request) => {
           typeof place.longitude !== 'number'
         ) {
           return jsonResponse(
-            { error: `We could not find ${searchTerm}. Please try a postcode.` },
+            {
+              error: isCountyName(searchTerm)
+                ? `${searchTerm} is a county, which is too wide an area to search. Please enter your postcode or town.`
+                : `We could not find ${searchTerm}. Please try a postcode.`,
+            },
             404,
           );
         }
