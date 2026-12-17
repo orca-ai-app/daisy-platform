@@ -163,26 +163,11 @@ Deno.serve(async (req: Request) => {
   if (productOwnerId !== null && productOwnerId !== franchiseeId) {
     return jsonResponse({ error: 'Product not found', request_id: requestId }, 404);
   }
-  // An HQ e-learning item with no access link would take money and deliver
-  // nothing — HQ must set fulfilment_url before it can go online. A
-  // franchisee's OWN e-learning item is different: they fulfil it by hand
-  // (licence keys enrolled through elearnhere) and the confirmation email tells
-  // the buyer access follows separately, so no link is expected.
-  if (
-    isOnline &&
-    productOwnerId === null &&
-    (product.data as any).kind === 'elearning' &&
-    !(product.data as any).fulfilment_url
-  ) {
-    return jsonResponse(
-      {
-        error:
-          'That e-learning course has no access link set by HQ yet, so it cannot be sold online',
-        request_id: requestId,
-      },
-      400,
-    );
-  }
+  // No access-link check (TRI-0096). Every e-learning sale, HQ's network item
+  // included, is fulfilled by hand: the franchisee enrols the buyer and the
+  // confirmation email promises details within 48 hours (F8). An HQ
+  // fulfilment_url is only an optional extra line in that email, so its
+  // absence must not stop a franchisee listing the course online.
 
   // --- Upsert on (franchisee_id, product_id) ----------------------------------
   const up = await admin
